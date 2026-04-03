@@ -11,45 +11,35 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-Color colorstate = Colors.green;
-String tilestate = '';
-  List<Task> _tasks=[];
+  String tilestate = '';
+  List<Task> _tasks = [];
   @override
-  void initState(){
-  super.initState();
-  _loadTask();
-  autoChange();
+  void initState() {
+    super.initState();
+
+    runOverdueChecker();
   }
 
-  Future<void> autoChange() async {
-  await Future.delayed(Duration(milliseconds: 2000));
-  setState(() {
-    colorstate = Colors.orange;
-  });
-    await Future.delayed(Duration(milliseconds: 2000));
-  setState(() {
-    colorstate = Colors.red;
-    tilestate = 'overdue';
-  });
-} 
-void resetcolor() {
-setState(() {
-    colorstate = Colors.green;
-  });
-}
+  void runOverdueChecker() async {
+    while (mounted) {
+      await Future.delayed(Duration(seconds: 1));
+      _loadTask();
+    }
+  }
 
-  Future<void> _loadTask() async{
-    final tasks = await DatabaseHelper().getAllTasks();
-    setState(() {
-      _tasks = tasks;
-    });
+  Future<void> _loadTask() async {
+    _tasks = await DatabaseHelper().getAllTasks();
+    setState(() {});
   }
 
   Future<void> _openForm(Task? task) async {
-    final refreshed = await Navigator.push<bool>(context,MaterialPageRoute(builder: (_) => TaskScreenForm(task: task)));
-    if(refreshed == true) _loadTask();resetcolor();autoChange();
+    await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (_) => TaskScreenForm(task: task)),
+    );
   }
-  Future<void> _deleteTask(int id) async{
+
+  Future<void> _deleteTask(int id) async {
     await DatabaseHelper().deleteTask(id);
     _loadTask();
   }
@@ -57,37 +47,45 @@ setState(() {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: Text('My Task'),
-        centerTitle: false,
-      ),
+      appBar: AppBar(title: Text('My Task'), centerTitle: false),
       body: _tasks.isEmpty
-      ? Center(child: Text('No task on the List'),)
-      : ListView.separated(
-        itemCount: _tasks.length,
-        separatorBuilder: (_,_) => const Divider(height: 1,), 
-        itemBuilder: (_,i){
-          final task = _tasks[i];
-          return ListTile(
-            tileColor:colorstate ,
-  
-            leading: Checkbox(
-              value: task.isDone, 
-              onChanged: (val)async{
-                task.isDone = val!;
-                await DatabaseHelper().updateTask(task);_loadTask();
-                }),
-            title: Text(
-              task.title,
-              
-              ),
-              subtitle: Text(tilestate,style: TextStyle(fontSize: 10),),
-            onTap: ()=> _openForm(task),
-            trailing: IconButton(onPressed: (){_deleteTask(task.id!);}, icon: Icon(Icons.delete)),
-          );
-        }, 
+          ? Center(child: Text('No task on the List'))
+          : ListView.separated(
+              itemCount: _tasks.length,
+              separatorBuilder: (_, _) => const Divider(height: 1),
+              itemBuilder: (_, i) {
+                final task = _tasks[i];
+                return ListTile(
+                  tileColor: task.colorstate,
+
+                  leading: Checkbox(
+                    value: task.isDone,
+                    onChanged: (val) async {
+                      task.isDone = val!;
+                      await DatabaseHelper().updateTask(task);
+                      _loadTask();
+                    },
+                  ),
+                  title: Text(task.title),
+                  subtitle: Text(
+                    '${task.dateCreated.toString().substring(0, 16)} $tilestate',
+                    style: TextStyle(fontSize: 10),
+                  ),
+
+                  onTap: () => _openForm(task),
+                  trailing: IconButton(
+                    onPressed: () {
+                      _deleteTask(task.id!);
+                    },
+                    icon: Icon(Icons.delete),
+                  ),
+                );
+              },
+            ),
+      floatingActionButton: FloatingActionButton(
+        onPressed: () => _openForm(null),
+        child: Icon(Icons.add),
       ),
-      floatingActionButton: FloatingActionButton(onPressed: ()=> _openForm(null),child: Icon(Icons.add),),
     );
   }
 }
